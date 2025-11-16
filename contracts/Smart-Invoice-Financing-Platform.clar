@@ -12,6 +12,7 @@
 (define-constant err-insufficient-funds (err u109))
 (define-constant err-invalid-status (err u110))
 (define-constant err-past-due (err u111))
+(define-constant err-invalid-score (err u112))
 
 (define-constant invoice-status-pending u0)
 (define-constant invoice-status-funded u1)
@@ -78,6 +79,32 @@
 
 (define-read-only (get-platform-fee-percentage)
   (var-get platform-fee-percentage)
+)
+
+(define-read-only (calculate-credit-score (issuer principal))
+  (let
+    (
+      (stats (get-issuer-stats issuer))
+      (total-completed (+ (get total-repaid stats) (get default-count stats)))
+    )
+    (if (is-eq total-completed u0)
+      u500
+      (let
+        (
+          (repayment-ratio (/ (* (get total-repaid stats) u1000) total-completed))
+          (default-penalty (/ (* (get default-count stats) u300) total-completed))
+        )
+        (if (>= repayment-ratio default-penalty)
+          (- repayment-ratio default-penalty)
+          u0
+        )
+      )
+    )
+  )
+)
+
+(define-read-only (get-issuer-credit-rating (issuer principal))
+  (ok (calculate-credit-score issuer))
 )
 
 (define-read-only (calculate-return-amount (invoice-id uint))
